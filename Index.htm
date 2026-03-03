@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ELITE STARS | MINI APP</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root { --gold: #D4AF37; --black: #000000; --grey: #121212; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--black); color: #fff; font-family: -apple-system, sans-serif; padding: 15px; margin: 0; overflow-x: hidden; }
+        
+        .header { text-align: center; padding: 20px; color: var(--gold); font-size: 22px; font-weight: bold; border-bottom: 2px solid var(--gold); margin-bottom: 20px; text-shadow: 0 0 10px rgba(212, 175, 55, 0.3); }
+        
+        .section-title { color: var(--gold); font-size: 14px; margin: 25px 5px 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+
+        .item-card { 
+            background: var(--grey); border-radius: 12px; margin-bottom: 10px; padding: 15px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            border: 1px solid #222; animation: slideIn 0.4s ease-out;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .info h4 { margin: 0; font-size: 16px; color: #fff; }
+        .price { color: var(--gold); font-weight: bold; font-size: 17px; display: block; margin-bottom: 5px; }
+
+        .btn-group { display: flex; gap: 8px; }
+        .pay-btn { border: none; padding: 8px 15px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .ccp { background: #222; color: #fff; border: 1px solid #333; }
+        .flexy { background: var(--gold); color: #000; }
+        .pay-btn:active { transform: scale(0.95); }
+
+        /* واجهة الدفع من الأسفل */
+        .overlay { 
+            display: none; position: fixed; bottom: 0; left: 0; right: 0; 
+            background: #0a0a0a; padding: 30px 20px; border-radius: 20px 20px 0 0; 
+            border-top: 3px solid var(--gold); text-align: center; z-index: 1000;
+            animation: up 0.3s ease-out;
+        }
+        @keyframes up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .confirm-btn { background: var(--gold); color: #000; width: 100%; padding: 15px; border-radius: 10px; font-weight: bold; border: none; font-size: 16px; margin-top: 15px; }
+        .cancel-btn { background: none; border: none; color: #888; margin-top: 15px; cursor: pointer; }
+        
+        .upload-box { border: 2px dashed #444; padding: 25px; border-radius: 10px; color: var(--gold); margin-top: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="header">ELITE STARS SHOP ⚜️</div>
+
+    <div class="section-title">⭐ عروض النجوم (STARS)</div>
+    <div id="stars-list"></div>
+
+    <div class="section-title">💎 تليجرام بريميوم (PREMIUM)</div>
+    <div id="prem-list"></div>
+
+    <div id="pay-box" class="overlay">
+        <h3 id="target-item" style="color:var(--gold); margin-top:0;"></h3>
+        <p id="pay-instr" style="color:#aaa; font-size:14px; margin-bottom:20px;"></p>
+        
+        <div id="ccp-ui" style="display:none">
+            <div class="upload-box" onclick="document.getElementById('fileIn').click()">📸 اضغط لرفع صورة الوصل</div>
+            <input type="file" id="fileIn" style="display:none" onchange="submitImg(event)">
+        </div>
+
+        <div id="flexy-ui" style="display:none">
+            <button class="confirm-btn" onclick="submitFlexy()">✅ تأكيد إرسال طلب الفليكسي</button>
+        </div>
+
+        <button class="cancel-btn" onclick="document.getElementById('pay-box').style.display='none'">إلغاء الطلب</button>
+    </div>
+
+    <script>
+        let tg = window.Telegram.WebApp; tg.expand();
+        let currentItem = ""; const PHONE = "0549894647";
+
+        const stars = [
+            {n:"50", p:"250"}, {n:"100", p:"450"}, {n:"200", p:"850"}, 
+            {n:"250", p:"1100"}, {n:"500", p:"2100"}, {n:"1000", p:"4100"}
+        ];
+        const prems = [
+            {n:"3 أشهر", p:"2800"}, {n:"6 أشهر", p:"5200"}, {n:"12 شهر (عام)", p:"9800"}
+        ];
+
+        // عرض النجوم
+        const sL = document.getElementById('stars-list');
+        stars.forEach(s => {
+            sL.innerHTML += `
+            <div class="item-card">
+                <div class="info"><h4>${s.n} نجمة</h4></div>
+                <div style="text-align:left">
+                    <span class="price">${s.p} DA</span>
+                    <div class="btn-group">
+                        <button class="pay-btn ccp" onclick="openPay('${s.n} Stars','CCP')">CCP</button>
+                        <button class="pay-btn flexy" onclick="openPay('${s.n} Stars','Flexy')">Flexy</button>
+                    </div>
+                </div>
+            </div>`;
+        });
+
+        // عرض البريميوم
+        const pL = document.getElementById('prem-list');
+        prems.forEach(p => {
+            pL.innerHTML += `
+            <div class="item-card">
+                <div class="info"><h4>بريميوم ${p.n}</h4></div>
+                <div style="text-align:left">
+                    <span class="price">${p.p} DA</span>
+                    <div class="btn-group">
+                        <button class="pay-btn ccp" onclick="openPay('Premium ${p.n}','CCP')">CCP</button>
+                        <button class="pay-btn flexy" onclick="openPay('Premium ${p.n}','Flexy')">Flexy</button>
+                    </div>
+                </div>
+            </div>`;
+        });
+
+        function openPay(item, m) {
+            currentItem = item;
+            document.getElementById('pay-box').style.display = 'block';
+            document.getElementById('target-item').innerText = item;
+            if(m === 'CCP') {
+                document.getElementById('pay-instr').innerText = "حول لبريدي موب وارفع صورة الوصل هنا:";
+                document.getElementById('ccp-ui').style.display = 'block';
+                document.getElementById('flexy-ui').style.display = 'none';
+            } else {
+                document.getElementById('pay-instr').innerText = "قم بالفليكسي للرقم " + PHONE + " ثم اضغط تأكيد:";
+                document.getElementById('flex
